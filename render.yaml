@@ -1,0 +1,16 @@
+# Render Blueprint: New > Blueprint > pick this repo. You'll be asked for GEMINI_API_KEY.
+services:
+  - type: web
+    name: campusfest-sponsorship-growth-center
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/meta
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

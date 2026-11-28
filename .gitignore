@@ -1,0 +1,8 @@
+node_modules/
+data/app.db*
+.env
+.claude/settings.local.json
+# personal copies of the brief/datasets (the app uses data/Sponsor Dataset.xlsx)
+/Attendee Dataset.xlsx
+/Sponsor Dataset.xlsx
+/RISA Labs Growth APM Assignment.pdf

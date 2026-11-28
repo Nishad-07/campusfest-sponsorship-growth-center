@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CampusFest Sponsorship Growth Center</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/vendor/chart.js"></script>
+</head>
+<body>
+  <aside class="nav">
+    <div class="brand">
+      <div class="brand-mark">₹</div>
+      <div><div class="brand-title">Sponsorship</div><div class="brand-sub">Growth Center</div></div>
+    </div>
+    <div class="nav-group">Measure &amp; diagnose</div>
+    <a href="#dashboard" data-page="dashboard">Dashboard</a>
+    <a href="#diagnose" data-page="diagnose">Diagnose</a>
+    <div class="nav-group">Decide</div>
+    <a href="#decide" data-page="decide">Recommendations</a>
+    <a href="#strategy" data-page="strategy">Strategy &amp; target model</a>
+    <div class="nav-group">Execute</div>
+    <a href="#campaigns" data-page="campaigns">Campaigns</a>
+    <a href="#pipeline" data-page="pipeline">Pipeline</a>
+    <a href="#tasks" data-page="tasks">Tasks</a>
+    <a href="#collections" data-page="collections">Collections</a>
+    <div class="nav-group">Data</div>
+    <a href="#data" data-page="data">Data &amp; settings</a>
+    <div class="nav-foot" id="ai-status"></div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div>
+        <div class="event-name" id="event-name">CampusFest</div>
+        <div class="muted small" id="event-meta"></div>
+      </div>
+      <div class="topbar-right">
+        <label class="asof">As of
+          <input type="date" id="asof" />
+        </label>
+        <span class="pill" id="days-to-event"></span>
+        <button class="btn ghost" id="chat-toggle" aria-controls="chat">AI analyst</button>
+      </div>
+    </header>
+    <section id="page" aria-live="polite"></section>
+  </main>
+
+  <aside id="chat" class="chat open" aria-label="AI growth analyst">
+    <div class="chat-head">
+      <div>
+        <div class="chat-title">AI Growth Analyst</div>
+        <div class="muted small" id="chat-provider"></div>
+      </div>
+      <div>
+        <button class="btn ghost small" id="chat-clear" title="Clear conversation">Clear</button>
+        <button class="btn ghost small" id="chat-close" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div class="chat-log" id="chat-log"></div>
+    <div class="chat-suggest" id="chat-suggest"></div>
+    <form class="chat-form" id="chat-form">
+      <textarea id="chat-input" rows="2" placeholder="Ask about performance, bottlenecks, cash, what to scale or stop…"></textarea>
+      <button class="btn primary" type="submit" id="chat-send">Send</button>
+    </form>
+  </aside>
+
+  <div class="modal-backdrop" id="modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head"><h3 id="modal-title"></h3><button class="btn ghost small" id="modal-close" aria-label="Close">✕</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

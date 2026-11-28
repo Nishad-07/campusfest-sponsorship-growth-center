@@ -1,0 +1,21 @@
+{
+  "name": "campusfest-sponsorship-growth-center",
+  "version": "1.0.0",
+  "description": "Sponsorship Growth Center: analytics dashboard, campaign management tool and embedded AI growth analyst for CampusFest (RISA Growth APM assignment, Challenge B).",
+  "main": "server.js",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node scripts/reset.js",
+    "test": "node --test tests/"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "chart.js": "^4.6.2",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3"
+  }
+}
