@@ -5,7 +5,7 @@ Author: **Shivraj**
 | Deliverable | Where |
 |---|---|
 | 1. Three-slide strategy PDF | [`submission/Shivraj_RISA_Growth_APM_Sponsorship_Strategy.pdf`](submission/Shivraj_RISA_Growth_APM_Sponsorship_Strategy.pdf) (source: [`submission/slides.html`](submission/slides.html)) |
-| 2. Working product: analytics dashboard, campaign management tool, embedded AI chatbot | This repo. Run locally with `npm start` (see §1), or deploy to Render using [§1.3](#13-deploy-for-an-accessible-link) |
+| 2. Working product: analytics dashboard, campaign management tool, embedded AI chatbot | **Live:** <https://campusfest-sponsorship-growth-center.onrender.com> (free Render instance: the first load after idle takes ~30–60 s). Code: this repo; run locally with `npm start` (see §1) |
 | 3. README: research, assumptions, calculations, sources, framework, setup, tools, limitations | This file |
 
 The numbers in the slides, this README and the app's **Strategy** page all come from one script, [`strategy/model.py`](strategy/model.py), which writes `strategy/model.json`. They cannot drift apart.
