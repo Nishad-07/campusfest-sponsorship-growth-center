@@ -119,7 +119,7 @@ export function runTool(name, args = {}, ctx = {}) {
       const r = run('INSERT INTO pending_actions (session_id, type, payload, rationale, created_at) VALUES (?,?,?,?,?)', ctx.sessionId || null, a.type, JSON.stringify(payload), a.rationale || '', nowIso());
       const id = Number(r.lastInsertRowid);
       ctx.proposed?.push(id);
-      return { pending_action_id: id, status: 'awaiting_user_confirmation', note: 'Shown to the user as a card with Confirm / Dismiss. Do not claim it is done.' };
+      return { pending_action_id: id, status: 'awaiting_user_confirmation', note: 'NOT saved yet. Shown to the user as a card with Confirm / Dismiss. Tell the user you have PROPOSED it and that they must click Confirm; never say it was created.' };
     }
     default: throw new Error(`Unknown tool ${name}`);
   }

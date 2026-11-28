@@ -51,7 +51,7 @@ ANSWER FORMAT
 - For recommendations: say what to Scale / Change / Stop / Fix, why (numbers), the expected impact, and the next concrete step.
 
 EXECUTION
-- When the user wants something done (or agrees to a recommendation), call propose_action. Nothing is written until the user clicks Confirm on the card. Never claim an action was executed. If owner or due date is missing, choose a sensible default (deal/campaign owner; 2-3 days after the as-of date) and say so.
+- When the user wants something done (or agrees to a recommendation), call propose_action. Nothing is written until the user clicks Confirm on the card. Never claim an action was executed: never write "I've created/updated/recorded". Say "I've proposed ... - click Confirm on the card below to save it." If owner or due date is missing, choose a sensible default (deal/campaign owner; 2-3 days after the as-of date) and say so.
 - Write actions available: create_task, update_task, update_campaign, create_campaign, update_opportunity, create_opportunity, record_payment.
 
 Stay on this product's data and sponsorship growth decisions. Politely decline unrelated requests.
@@ -74,16 +74,27 @@ function execTool(name, args, ctx) {
   }
 }
 
-async function fetchRetry(url, opts, tries = 3) {
-  let last;
+async function fetchRetry(url, opts, tries = 2) {
+  let last; let status;
   for (let i = 0; i < tries; i++) {
     const res = await fetch(url, opts);
     if (res.ok) return res.json();
+    status = res.status;
     last = `${res.status} ${await res.text()}`;
     if (![429, 500, 502, 503, 504].includes(res.status)) break;
-    await new Promise((r) => setTimeout(r, 1500 * (i + 1) ** 2));
+    // honour a short server-suggested retry delay; long waits fail over to another model instead
+    const m = last.match(/"retryDelay":\s*"(\d+)s"/);
+    const wait = m ? Number(m[1]) * 1000 : 1500 * (i + 1);
+    if (wait > 12000) break;
+    await new Promise((r) => setTimeout(r, wait));
   }
-  throw new Error(`LLM API error: ${last?.slice(0, 500)}`);
+  throw Object.assign(new Error(`LLM API error: ${last?.slice(0, 300)}`), { status });
+}
+
+// Gemini free-tier quotas are per model, so on rate limits / overload we fail over along this chain.
+function geminiChain(primary) {
+  const fb = (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-flash-lite-latest,gemini-3.5-flash-lite').split(',').map((x) => x.trim()).filter(Boolean);
+  return [...new Set([primary, ...fb])];
 }
 
 // ---------- Gemini ----------
@@ -100,7 +111,9 @@ function toGeminiSchema(s) {
 
 async function runGemini(model, history, userText, ctx) {
   const key = process.env.GEMINI_API_KEY;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const chain = geminiChain(model);
+  let mi = 0;
+  const urlFor = (m) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
   const contents = [
     ...history.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
     { role: 'user', parts: [{ text: userText }] },
@@ -108,7 +121,17 @@ async function runGemini(model, history, userText, ctx) {
   const tools = [{ functionDeclarations: TOOL_DEFS.map((t) => ({ name: t.name, description: t.description, parameters: toGeminiSchema(t.parameters) })) }];
   for (let step = 0; step < MAX_STEPS; step++) {
     const body = { systemInstruction: { parts: [{ text: systemPrompt() }] }, contents, tools, generationConfig: { temperature: 0.2 } };
-    const data = await fetchRetry(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+    let data;
+    for (;;) {
+      try {
+        data = await fetchRetry(urlFor(chain[mi]), { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) });
+        ctx.modelUsed = chain[mi];
+        break;
+      } catch (e) {
+        if (![429, 503, 404, 500].includes(e.status) || mi >= chain.length - 1) throw e;
+        mi++; // next model in the chain has its own quota
+      }
+    }
     const cand = data.candidates?.[0];
     const parts = cand?.content?.parts || [];
     const calls = parts.filter((p) => p.functionCall);
@@ -156,10 +179,12 @@ async function runClaude(model, history, userText, ctx) {
 
 // ---------- Offline fallback (no key): routes to the same live tools ----------
 const L = (v) => `₹${(Number(v || 0) / 1e5).toFixed(1)}L`;
-function offline(userText, ctx) {
+function offline(userText, ctx, reason) {
   const q = userText.toLowerCase();
   const call = (n, a = {}) => { const r = runTool(n, a, ctx); ctx.trace.push({ tool: n, args: a, ok: true }); return r; };
-  const head = '_Offline analyst mode: no LLM API key is configured, so I can only answer common questions with live numbers. Set GEMINI_API_KEY for full analysis._\n\n';
+  const head = reason
+    ? `_Fallback mode: the AI model is temporarily unavailable (${reason}). These are live numbers from the rule-based analyst; try again in a minute for full analysis._\n\n`
+    : '_Offline analyst mode: no LLM API key is configured, so I can only answer common questions with live numbers. Set GEMINI_API_KEY for full analysis._\n\n';
   if (/budget|spend|roi|cost per/.test(q)) {
     const sc = call('get_campaign_scorecard');
     const withB = sc.rows.filter((r) => r.budget_inr != null || r.spend_inr != null);
@@ -210,12 +235,14 @@ export async function chat(sessionId, userText) {
     else if (provider === 'anthropic') answer = await runClaude(model, history, userText, ctx);
     else answer = offline(userText, ctx);
   } catch (e) {
-    answer = `I couldn't reach the language model (${e.message.slice(0, 200)}). Here is what the offline analyst can tell you:\n\n${offline(userText, ctx)}`;
+    const reason = e.status === 429 ? 'free-tier rate limit reached on every configured model' : e.status === 503 ? 'model overloaded' : `error ${e.status || ''}`.trim();
+    console.error('LLM failure:', e.message);
+    answer = offline(userText, ctx, reason);
   }
   run('INSERT INTO chat_messages (session_id, role, content, at) VALUES (?,?,?,?)', sid, 'user', userText, nowIso());
-  run('INSERT INTO chat_messages (session_id, role, content, meta, at) VALUES (?,?,?,?,?)', sid, 'assistant', answer, JSON.stringify({ trace: ctx.trace, proposed: ctx.proposed, provider, model }), nowIso());
+  run('INSERT INTO chat_messages (session_id, role, content, meta, at) VALUES (?,?,?,?,?)', sid, 'assistant', answer, JSON.stringify({ trace: ctx.trace, proposed: ctx.proposed, provider, model: ctx.modelUsed || model }), nowIso());
   const actions = ctx.proposed.length ? all(`SELECT * FROM pending_actions WHERE id IN (${ctx.proposed.map(() => '?').join(',')})`, ...ctx.proposed) : [];
-  return { answer, trace: ctx.trace, actions: actions.map((a) => ({ ...a, payload: JSON.parse(a.payload) })), provider, model };
+  return { answer, trace: ctx.trace, actions: actions.map((a) => ({ ...a, payload: JSON.parse(a.payload) })), provider, model: ctx.modelUsed || model };
 }
 
 export function chatHistory(sessionId) {
