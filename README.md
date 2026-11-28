@@ -1,5 +1,6 @@
 # CampusFest Sponsorship Growth Center
 **RISA Growth APM Assignment · Challenge B: Sponsorship Growth (maximise sponsorship cash collected before the festival)**
+
 Author: **Shivraj**
 
 | Deliverable | Where |
@@ -26,12 +27,13 @@ npm start                   # http://localhost:3000
 On first start the app imports `data/Sponsor Dataset.xlsx` (the original, unmodified dataset) into `data/app.db`.
 
 ### 1.2 AI key
-* **Gemini (default, free):** create a key at <https://aistudio.google.com/apikey> and set `GEMINI_API_KEY`. The default model is `gemini-2.5-flash`; override it with `GEMINI_MODEL`.
+* **Gemini (default, free):** create a key at <https://aistudio.google.com/apikey> and set `GEMINI_API_KEY`. The default model is `gemini-2.5-flash`; override it with `GEMINI_MODEL`. Backup models used when the free tier rate-limits: `GEMINI_FALLBACK_MODELS` (default `gemini-flash-lite-latest,gemini-3.5-flash-lite`).
 * **Claude (optional):** set `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`, `AI_PROVIDER=anthropic`).
 * **No key:** the chatbot runs in a clearly labelled *offline analyst* mode. It still answers common questions from live data, but it does not do open-ended reasoning.
 
 ### 1.3 Deploy for an accessible link
 Any Node host works. The repo includes a **Render** blueprint ([`render.yaml`](render.yaml), free web service):
+
 1. Push this folder to a GitHub repo.
 2. In Render, choose *New → Blueprint* and pick the repo. Render reads `render.yaml` (build `npm install`, start `npm start`, Node 24, health check `/api/meta`).
 3. Paste your `GEMINI_API_KEY` when Render prompts for it.
@@ -108,8 +110,12 @@ python strategy/build_slides.py   # rebuild slides.html and the PDF (uses headle
 **Target: ₹26.8L cash collected before the festival (base). Stretch: ₹56.1L.**
 
 ### 4.1 Formula
-For each source: `deals = prospects × conversation rate × proposal rate × win rate`
-`signed ₹ = deals × average deal` → `cash signed = signed × cash share` → **`collected = cash signed × collection rate before T-0`**
+For each source:
+
+1. `deals = prospects × conversation rate × proposal rate × win rate`
+2. `signed ₹ = deals × average deal`
+3. `cash signed = signed ₹ × cash share`
+4. **`collected = cash signed × collection rate before T-0`**
 
 ### 4.2 Assumptions, labelled
 | Source | Base (prospects · conv · proposal · win · avg deal · cash share) | Evidence vs assumption |
@@ -169,14 +175,20 @@ Total budget is ₹2.8L, about 9.6x return on the base case. **Rejected or depri
 
 ### 6.2 Architecture
 ```
-public/ (vanilla JS + Chart.js)  ──REST──►  server.js (Express)
-                                             ├─ src/metrics.js     as-of snapshot engine, funnel, scorecards, projection, recommendations
-                                             ├─ src/actions.js     every write (tasks, campaigns, stage versions, receipts) + audit log
-                                             ├─ src/collections.js invoice schedule + simulated-receipt demo toggle
-                                             ├─ src/importer.js    xlsx → SQLite with dedupe and a data-quality report
-                                             ├─ src/tools.js       AI tool definitions, read-only SQL, safe calculator
-                                             └─ src/ai.js          Gemini / Claude tool-calling loop + offline fallback
-                                             SQLite (node:sqlite): data/app.db  (persistent)
+Browser: public/ (vanilla JS + Chart.js)
+   │  REST
+   ▼
+server.js (Express)
+ ├─ src/metrics.js      as-of snapshot engine, funnel, scorecards,
+ │                      projection, recommendations
+ ├─ src/actions.js      every write (tasks, campaigns, stage versions,
+ │                      receipts) + audit log
+ ├─ src/collections.js  invoice schedule + simulated-receipt demo toggle
+ ├─ src/importer.js     xlsx → SQLite with dedupe + data-quality report
+ ├─ src/tools.js        AI tools, read-only SQL, safe calculator
+ └─ src/ai.js           Gemini/Claude tool-calling loop, model failover,
+                        offline fallback
+SQLite (node:sqlite): data/app.db (persistent)
 ```
 
 ### 6.3 AI Growth Analyst: design
@@ -199,7 +211,7 @@ Other good test questions: *"How did confirmed partnerships compare with the tar
 * `npm test`: 8 regression tests. They cover dedupe counts, the final snapshot (24 deals / ₹22.4L / ₹20.0L cash / 60 qualified), the Cobalt Learning withdrawal across dates, the 15 March target switch, no future leakage, campaign health calls, a stage edit changing analytics without changing earlier snapshots, and SQL/calculator sandboxing.
 * Baseline numbers were cross-checked against an independent pandas computation.
 * All nine pages were rendered in a browser and the write endpoints exercised: stage change, budget entry → ROI, simulated receipts, and the propose→confirm action flow.
-* **Not verified here:** live Gemini responses. No API key was available while building, so the LLM path was code-reviewed but not executed (see §8).
+* **Live AI checked on the deployed app** with Gemini: scale/stop recommendations, the ROI question (correctly refused without spend data), cash collected (₹0 receipts, with the reason), targets on 1 March (10 vs 20), the Beardo attendee question (correctly refused), and a task proposal for the top stalled deal (Cedar Pantry, ₹1.1L) that waited for Confirm. Quoted numbers were cross-checked against the API.
 
 ---
 
@@ -225,7 +237,7 @@ Nothing was copied from templates. All code is original to this repo, and the ch
 * **Small samples.** Warm-channel win rates rest on 7–9 closed deals per campaign. Projections shrink each campaign toward the overall stage win rate (K = 3) and halve the odds of stalled deals, but mid-campaign projections are still optimistic (on 15 Mar the model expected more closes than happened).
 * **Attribution is observational.** Activations do not prove attendee uplift.
 * **Single-tenant demo.** There is no authentication or roles. Anyone with the link can edit, and every change is in the change log.
-* **Free-tier hosting.** Without a persistent disk the SQLite file resets on restart. Gemini free-tier rate limits can slow multi-tool answers; the app retries and falls back to the offline analyst.
+* **Free-tier hosting.** Without a persistent disk the SQLite file resets on restart. Gemini free-tier limits are per model and per minute. When the primary model hits its limit, the app switches to backup models (`GEMINI_FALLBACK_MODELS`). If all are busy, it answers from the rule-based analyst and says why.
 * **LLM variability.** Answers are grounded in tool output, but the model can still phrase or pick tools imperfectly. The "Data used" trace makes that checkable.
 
 ---
